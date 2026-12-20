@@ -1,0 +1,25 @@
+from homeassistant.components.sensor import SensorEntity
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+KEYS = ["status","match","calls","results","schedule"] + [f"{k}_{n}" for n in (1,2) for k in ("player","sets","legs","average","checkout","max180")]
+
+async def async_setup_entry(hass,entry,async_add_entities):
+    async_add_entities(Item(entry.runtime_data,key) for key in KEYS)
+
+class Item(CoordinatorEntity,SensorEntity):
+    def __init__(self,c,key):
+        super().__init__(c)
+        self.key = key
+        self._attr_unique_id = "darts_live_"+key
+        self._attr_name = "DartsWM "+key
+        self.entity_id = "sensor.dartswm_"+key
+
+    @property
+    def native_value(self):
+        v = self.coordinator.data.get(self.key)
+        return len(v) if isinstance(v,list) else v
+
+    @property
+    def extra_state_attributes(self):
+        v = self.coordinator.data.get(self.key)
+        return {"items":v} if isinstance(v,list) else None
