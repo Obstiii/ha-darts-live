@@ -26,7 +26,7 @@ def form(flow, step, data, old):
             return flow.async_create_entry(title="Darts Live", data={**data, "api_key":key})
         errors["base"] = "missing"
     return flow.async_show_form(step_id=step, errors=errors, data_schema=vol.Schema({
-        vol.Required("mode", default=old.get("mode","Demo")):vol.In(["Demo","DartsAPI Live"]),
+        vol.Required("mode", default=old.get("mode","Demo")):vol.In(["Demo","DartsAPI Free","DartsAPI Live"]),
         vol.Optional("api_key"):selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
         vol.Optional("competition_id",default=old.get("competition_id","")):str,
         vol.Optional("favorites",default=old.get("favorites","Schindler, Littler")):str,

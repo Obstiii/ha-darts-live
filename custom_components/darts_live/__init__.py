@@ -1,10 +1,10 @@
-from datetime import timedelta
+from datetime import timedelta, timezone
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt
 import logging
-from .model import demo, parse, result, expired, fixture
+from .model import demo, parse, result, expired, fixture, is_world, details
 
 PLATFORMS = ["sensor","binary_sensor"]
 
@@ -24,7 +24,7 @@ class Scores(DataUpdateCoordinator):
 
     async def get(self,path,**params):
         cid = self.cfg.get("competition_id","").strip()
-        if cid:
+        if cid and self.cfg["mode"] != "DartsAPI Free":
             params["competition_id"] = cid
         self.calls += 1
         async with async_get_clientsession(self.hass).get(
@@ -37,6 +37,42 @@ class Scores(DataUpdateCoordinator):
                 raise UpdateFailed("Unbekanntes API-Format")
             return rows
 
+    async def free_results(self, now):
+        """One outbound request on startup and every four hours, in the free UTC window."""
+        self.update_interval = timedelta(hours=4)
+        day = (now.astimezone(timezone.utc).date()-timedelta(days=1)).isoformat()
+        out = {"live":False,"status":"Archiv","schedule":[],"fixtures":[],
+               "source_day":day, "received":0, "matched":0}
+        if "2026-12-11" <= day <= "2027-01-03":
+            try:
+                rows = await self.get("results", **{"from":day, "to":day,
+                                                     "organiser":"pdc", "limit":200})
+                out["received"] = len(rows)
+                matches = {}
+                for r in rows:
+                    if not isinstance(r,dict) or not r.get("event"):
+                        raise ValueError("event")
+                    if not is_world(r) or r.get("played_on") != day:
+                        continue
+                    if r.get("result_status","final") not in ("final","settled","completed"):
+                        continue
+                    matches[r["match_id"]] = result(r)
+                updated = {**self.saved, **matches}
+                if updated != self.saved:
+                    await self.store.async_save(updated)
+                    self.saved = updated
+                out.update(status="DartsAPI Free",matched=len(matches))
+            except UpdateFailed as exc:
+                out["status"] = str(exc)
+            except (TypeError, KeyError, ValueError, AttributeError):
+                out["status"] = "Datenformat pr�fen"
+            except Exception:
+                out["status"] = "Abruf oder Archivierung fehlgeschlagen"
+        out["results"] = sorted([r for r in self.saved.values() if r.get("wm")],
+                                key=lambda r:r["date"], reverse=True)
+        out["calls"] = self.calls
+        return out
+
     async def _async_update_data(self):
         now = dt.now()
         cfg = self.cfg
@@ -45,6 +81,8 @@ class Scores(DataUpdateCoordinator):
                 await self.store.async_remove()
             self.saved = {}
             self.schedule = []
+            self.fixtures = []
+            self.tomorrow = []
             self.update_interval = timedelta(hours=12)
             return {"status":"Archiv abgelaufen","results":[],"schedule":[],"live":False,"favorite":False}
         if self.saved is None:
@@ -52,18 +90,22 @@ class Scores(DataUpdateCoordinator):
         if cfg["mode"] == "Demo":
             self.tick += 1
             d = demo(self.tick,now)
+        elif cfg["mode"] == "DartsAPI Free":
+            d = await self.free_results(now)
         else:
             d = {"live":False}
+            self.tomorrow = getattr(self, "tomorrow", [])
             self.update_interval = timedelta(seconds=60)
             if now.date().isoformat() <= "2027-01-03":
                 try:
                     rows = await self.get("live")
                     if rows:
                         d = parse(rows[0])
+                        d.update(details(rows[0]))
                         self.update_interval = timedelta(seconds=int(cfg["interval"]))
                 except Exception as exc:
                     self.update_interval = timedelta(minutes=5)
-                    return {"status":str(exc) if isinstance(exc,UpdateFailed) else "API oder Datenformat prüfen",
+                    return {"mode":cfg["mode"],"status":str(exc) if isinstance(exc,UpdateFailed) else "API oder Datenformat pr�fen",
                             "results":list(self.saved.values()),"schedule":self.schedule,"live":None,"favorite":None}
             else:
                 self.update_interval = timedelta(minutes=15)
@@ -81,13 +123,19 @@ class Scores(DataUpdateCoordinator):
                             self.saved = new
                     self.schedule = []
                     self.fixtures = []
+                    self.tomorrow = []
                     if now.date().isoformat() <= "2027-01-03":
                         fixtures = await self.get("fixtures",**{"from":end,"to":end})
                         self.fixtures = [f for row in fixtures if (f := fixture(row))]
                         self.fixtures.sort(key=lambda f: f["at"] or float("inf"))
                         self.schedule = [f["name"] for f in self.fixtures]
+                        following = (now.date()+timedelta(days=1)).isoformat()
+                        if following <= "2027-01-03":
+                            upcoming = await self.get("fixtures", **{"from":following,"to":following})
+                            self.tomorrow = [f for row in upcoming if (f := fixture(row))]
                 except Exception as exc:
-                    self.status = str(exc) if isinstance(exc,UpdateFailed) else "Spielplan oder Ergebnisse prüfen"
+                    self.status = str(exc) if isinstance(exc,UpdateFailed) else "Spielplan oder Ergebnisse pr�fen"
+            d["tomorrow"] = self.tomorrow
             d["fixtures"] = [f for f in self.fixtures if f["name"] != d.get("match")]
             d["schedule"] = [f["name"] for f in d["fixtures"]]
             d.update(status=self.status or "DartsAPI",
@@ -96,6 +144,7 @@ class Scores(DataUpdateCoordinator):
                 d["status"]="Archiv"
         d["favorite"] = bool(d["live"] and any(f.strip().lower() in d["match"].lower()
             for f in cfg.get("favorites","").split(",") if f.strip()))
+        d["mode"] = cfg["mode"]
         d["updated_at"] = now.isoformat()
         d["favorites"] = [f.strip() for f in cfg.get("favorites","").split(",") if f.strip()]
         return d
@@ -116,4 +165,3 @@ async def async_unload_entry(hass,entry):
 
 async def async_remove_entry(hass,entry):
     await Store(hass,1,"darts_live.results").async_remove()
-

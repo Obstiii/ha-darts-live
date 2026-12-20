@@ -33,9 +33,35 @@ def parse(row,live=True):
             d[f"{key}_{i+1}"] = value if isinstance(value,(int,float,str)) else None
     return d
 
+def is_world(r):
+    event = r.get("event") or {}
+    title = str(event.get("name","")).casefold()
+    return ("world championship" in title or "world darts championship" in title) and not any(
+        term in title for term in ("youth","junior","wdf","women","qualif"))
+
+
+def details(row):
+    players = pair(row.get("players") or [row.get("player_1"),row.get("player_2")])
+    turn = row.get("throwing") or row.get("thrower") or row.get("throwing_player_id")
+    if isinstance(turn,dict):
+        turn = turn.get("player_id") or turn.get("name")
+    who = None
+    for i, player in enumerate(players,1):
+        p = player if isinstance(player,dict) else {"name":player}
+        if p.get("throwing") is True or (turn and turn in (p.get("player_id"),p.get("name"))):
+            who = i
+    sets = []
+    for line in (row.get("set_scores") or [])[:13] if isinstance(row.get("set_scores"),list) else []:
+        a,b = pair(line)
+        if str(a).isdigit() and str(b).isdigit():
+            sets.append([int(a),int(b)])
+    return {"round":row.get("round"),"throwing":who,"sets":sets,
+            "best_of":row.get("best_of_sets")}
+
+
 def result(r):
     a,b = r["winner"],r["loser"]
-    return {"countries":countries([a,b]), "date":r["played_on"],"name":a["name"]+" – "+b["name"],
+    return {"round":r.get("round"),"wm":is_world(r),"countries":countries([a,b]), "date":r["played_on"],"name":a["name"]+" – "+b["name"],
             "score":str(a["score"])+":"+str(b["score"])}
 
 
@@ -72,10 +98,12 @@ def demo(t, now=None):
     current, following = games[::1 if (t // 12) % 2 == 0 else -1]
     d = {"live": False}
     if k < 9:
-        d = parse({"players":current, "score":[2,1], "set_scores":[[min(k//3,2),min(k//4,2)]],
+        d = parse({"players":current, "score":[2,1], "set_scores":[[3,1],[1,3],[3,2],[min(k//3,2),min(k//4,2)]],
                    "averages":[round(98.1+k/10,1),101.2],
                    "statistics":[{"180s":3+k//4,"checkout_rate":"42 %"},
                                  {"180s":5,"checkout_rate":"48 %"}]})
+        d.update(round="second_round", throwing=1+k%2, best_of=5,
+                 sets=[[3,1],[1,3],[3,2],[min(k//3,2),min(k//4,2)]])
     start = now + timedelta(seconds=(12-k)*10)
     games_today = [{"name":" – ".join(following), "at":int(start.timestamp())},
                    {"name":"Niko Springer – Michael van Gerwen", "at":int(start.timestamp())+2700},
@@ -85,4 +113,6 @@ def demo(t, now=None):
     if k >= 9:
         results.insert(0, {"date":"Demo","name":" – ".join(current),"score":"3:1"})
     return dict(d, status="DEMO", schedule=[g["name"] for g in games_today],
-                fixtures=games_today, results=results)
+                fixtures=games_today, results=results,
+                tomorrow=[{"name":"Ricardo Pietreczko – Stephen Bunting",
+                           "at":int((now+timedelta(days=1)).replace(hour=14,minute=0,second=0).timestamp())}])

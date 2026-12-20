@@ -24,7 +24,8 @@ class Item(CoordinatorEntity,SensorEntity):
         v = self.coordinator.data.get(self.key)
         data = self.coordinator.data
         if self.key == "status":
-            return {k:data.get(k) for k in ("favorites", "updated_at", "countries")}
+            return {k:data.get(k) for k in ("favorites", "updated_at", "countries", "mode", "source_day", "received", "matched",
+                                                   "round", "throwing", "sets", "best_of")}
         if self.key == "schedule":
-            return {"items":v, "fixtures":data.get("fixtures", [])}
+            return {"items":v, "tomorrow":data.get("tomorrow",[]), "fixtures":data.get("fixtures", [])}
         return {"items":v} if isinstance(v,list) else None

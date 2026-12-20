@@ -1,1 +1,39 @@
-{"config":{"step":{"user":{"data":{"mode":"Datenquelle","api_key":"API-Schlüssel (leer lassen zum Beibehalten)","competition_id":"Wettbewerbs-ID (optional, leer = alle)","favorites":"Favoriten, durch Komma getrennt","interval":"Live-Intervall in Sekunden"}}},"error":{"missing":"API-Schlüssel fehlt"},"abort":{"already_configured":"Bereits eingerichtet"}},"options":{"step":{"init":{"data":{"mode":"Datenquelle","api_key":"API-Schlüssel (leer lassen zum Beibehalten)","competition_id":"Wettbewerbs-ID (optional, leer = alle)","favorites":"Favoriten, durch Komma getrennt","interval":"Live-Intervall in Sekunden"}}},"error":{"missing":"API-Schlüssel fehlt"}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "data": {
+          "mode": "Datenquelle",
+          "api_key": "API-Schlüssel (leer lassen zum Beibehalten)",
+          "competition_id": "Wettbewerbs-ID (nur Live)",
+          "favorites": "Favoriten, durch Komma getrennt",
+          "interval": "Live-Intervall in Sekunden"
+        },
+        "description": "DartsAPI Free lädt alle vier Stunden die WM-Ergebnisse von gestern (UTC). Nur Live nutzt die Wettbewerbs-ID und das Live-Intervall. Ein leeres Schlüsselfeld behält den bisherigen Schlüssel."
+      }
+    },
+    "error": {
+      "missing": "API-Schlüssel fehlt"
+    },
+    "abort": {
+      "already_configured": "Bereits eingerichtet"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "mode": "Datenquelle",
+          "api_key": "API-Schlüssel (leer lassen zum Beibehalten)",
+          "competition_id": "Wettbewerbs-ID (nur Live)",
+          "favorites": "Favoriten, durch Komma getrennt",
+          "interval": "Live-Intervall in Sekunden"
+        },
+        "description": "DartsAPI Free lädt alle vier Stunden die WM-Ergebnisse von gestern (UTC). Nur Live nutzt die Wettbewerbs-ID und das Live-Intervall. Ein leeres Schlüsselfeld behält den bisherigen Schlüssel."
+      }
+    },
+    "error": {
+      "missing": "API-Schlüssel fehlt"
+    }
+  }
+}
