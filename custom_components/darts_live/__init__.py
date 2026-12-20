@@ -4,7 +4,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt
 import logging
-from .model import demo, parse, result, expired
+from .model import demo, parse, result, expired, fixture
 
 PLATFORMS = ["sensor","binary_sensor"]
 
@@ -17,6 +17,7 @@ class Scores(DataUpdateCoordinator):
         self.saved = None
         self.next_list = 0
         self.schedule = []
+        self.fixtures = []
         self.tick = -1
         self.calls = 0
         self.status = ""
@@ -50,7 +51,7 @@ class Scores(DataUpdateCoordinator):
             self.saved = await self.store.async_load() or {}
         if cfg["mode"] == "Demo":
             self.tick += 1
-            d = demo(self.tick)
+            d = demo(self.tick,now)
         else:
             d = {"live":False}
             self.update_interval = timedelta(seconds=60)
@@ -79,17 +80,24 @@ class Scores(DataUpdateCoordinator):
                             await self.store.async_save(new)
                             self.saved = new
                     self.schedule = []
+                    self.fixtures = []
                     if now.date().isoformat() <= "2027-01-03":
                         fixtures = await self.get("fixtures",**{"from":end,"to":end})
-                        self.schedule = [parse(r,False)["match"] for r in fixtures]
+                        self.fixtures = [f for row in fixtures if (f := fixture(row))]
+                        self.fixtures.sort(key=lambda f: f["at"] or float("inf"))
+                        self.schedule = [f["name"] for f in self.fixtures]
                 except Exception as exc:
                     self.status = str(exc) if isinstance(exc,UpdateFailed) else "Spielplan oder Ergebnisse prüfen"
-            d.update(status=self.status or "DartsAPI",schedule=self.schedule,
+            d["fixtures"] = [f for f in self.fixtures if f["name"] != d.get("match")]
+            d["schedule"] = [f["name"] for f in d["fixtures"]]
+            d.update(status=self.status or "DartsAPI",
                      results=sorted(self.saved.values(),key=lambda x:x["date"],reverse=True),calls=self.calls)
             if now.date().isoformat() > "2027-01-04":
                 d["status"]="Archiv"
         d["favorite"] = bool(d["live"] and any(f.strip().lower() in d["match"].lower()
             for f in cfg.get("favorites","").split(",") if f.strip()))
+        d["updated_at"] = now.isoformat()
+        d["favorites"] = [f.strip() for f in cfg.get("favorites","").split(",") if f.strip()]
         return d
 
 async def reload_entry(hass,entry):

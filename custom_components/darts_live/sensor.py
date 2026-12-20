@@ -22,4 +22,9 @@ class Item(CoordinatorEntity,SensorEntity):
     @property
     def extra_state_attributes(self):
         v = self.coordinator.data.get(self.key)
+        data = self.coordinator.data
+        if self.key == "status":
+            return {k:data.get(k) for k in ("favorites", "updated_at", "countries")}
+        if self.key == "schedule":
+            return {"items":v, "fixtures":data.get("fixtures", [])}
         return {"items":v} if isinstance(v,list) else None
