@@ -1,6 +1,6 @@
 # Darts Live · WM 2026/27
 
-Testversion 0.3.1. Noch nicht in Home Assistant oder mit authentifizierten Live-Daten getestet.
+Testversion 0.3.2. Noch nicht in Home Assistant oder mit authentifizierten Live-Daten getestet.
 
 In HACS als benutzerdefiniertes Repository vom Typ Integration hinzufügen und herunterladen. Home Assistant neu starten. Unter Geräte & Dienste Darts Live hinzufügen und Demo auswählen. [Dashboard installieren](https://github.com/Obstiii/darts-live-card).
 
@@ -15,6 +15,10 @@ recorder:
 ```
 
 DartsAPI Live ist experimentell und erfordert einen kostenpflichtigen Schlüssel. Nur lokal im Dialog eintragen. Ohne Wettbewerbs-ID keine Beschränkung auf die WM. Live bis 03.01.2027, Ergebnisse bis 04.01.2027. Das lokale Ergebnisarchiv wird ab 16.01.2027 beim nächsten Lauf oder beim Entfernen der Integration gelöscht. Auch der Demo-Betrieb endet dann. Sicherungen und Abos separat verwalten.
+
+## Version 0.3.2
+
+Die Sensoren sensor.dartswm_highest_checkout_1 und sensor.dartswm_highest_checkout_2 liefern das höchste erfolgreiche Finish je Spieler im aktuellen Match aus statistics.highest_checkout. Kein zusätzlicher API-Aufruf.
 
 ## Version 0.3.1
 

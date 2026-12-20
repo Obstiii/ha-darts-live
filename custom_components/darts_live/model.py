@@ -22,11 +22,11 @@ def player_stats(raw, index):
         rate = pair(raw.get("checkout_percent"))[index]
         if rate is None and str(hits).isdigit() and str(attempts).isdigit() and 0 <= int(hits) <= int(attempts) and int(attempts):
             rate = round(100 * int(hits) / int(attempts), 2)
-        return rate, pair(raw.get("maximums"))[index]
+        return rate, pair(raw.get("maximums"))[index], pair(raw.get("highest_checkout"))[index]
     legacy = pair(raw)[index]
     if isinstance(legacy, dict):
-        return legacy.get("checkout_rate"), legacy.get("180s")
-    return None, None
+        return legacy.get("checkout_rate"), legacy.get("180s"), legacy.get("highest_checkout")
+    return None, None, None
 
 
 def parse(row,live=True):
@@ -38,11 +38,11 @@ def parse(row,live=True):
     sets = row.get("set_scores") or []
     for i in range(2):
         p = players[i] if isinstance(players[i],dict) else {}
-        rate, maximums = player_stats(row.get("statistics"), i)
+        rate, maximums, highest = player_stats(row.get("statistics"), i)
         for key,value in dict(player=names[i],sets=pair(row.get("score"))[i],
             legs=pair(sets[-1])[i] if isinstance(sets,list) and sets else None,
             average=p.get("average",pair(row.get("averages"))[i]),
-            checkout=rate,max180=maximums).items():
+            checkout=rate,max180=maximums,highest_checkout=highest).items():
             d[f"{key}_{i+1}"] = value if isinstance(value,(int,float,str)) else None
     return d
 
@@ -146,8 +146,8 @@ def demo(t, now=None):
         rest = [[501,501],[281,321],[81,121],[501,501],[221,184],[501,501],[161,84],[100,120],[40,85]][k]
         d = parse({"players":current, "score":[2,1], "set_scores":[[3,1],[1,3],[3,2],legs],
                    "averages":[round(98.1+k/10,1),101.2],
-                   "statistics":[{"180s":3+k//4,"checkout_rate":"42 %"},
-                                 {"180s":5,"checkout_rate":"48 %"}]})
+                   "statistics":[{"180s":3+k//4,"checkout_rate":"42 %","highest_checkout":124},
+                                 {"180s":5,"checkout_rate":"48 %","highest_checkout":101}]})
         d.update(round="second_round", throwing=1+k%2, best_of=5,
                  sets=[[3,1],[1,3],[3,2],legs], remaining_points=rest)
     start = now + timedelta(seconds=(12-k)*10)
