@@ -14,6 +14,21 @@ def pair(v):
                 return v.split(sep,1)
     return [None,None]
 
+def player_stats(raw, index):
+    """Live v1 returns pairs by metric in the same order as players."""
+    if isinstance(raw, dict):
+        hits = pair(raw.get("checkout_hits"))[index]
+        attempts = pair(raw.get("checkout_attempts"))[index]
+        rate = pair(raw.get("checkout_percent"))[index]
+        if rate is None and str(hits).isdigit() and str(attempts).isdigit() and 0 <= int(hits) <= int(attempts) and int(attempts):
+            rate = round(100 * int(hits) / int(attempts), 2)
+        return rate, pair(raw.get("maximums"))[index]
+    legacy = pair(raw)[index]
+    if isinstance(legacy, dict):
+        return legacy.get("checkout_rate"), legacy.get("180s")
+    return None, None
+
+
 def parse(row,live=True):
     players = pair(row.get("players") or [row.get("player_1"),row.get("player_2")])
     names = [p.get("name") if isinstance(p,dict) else p for p in players]
@@ -23,13 +38,11 @@ def parse(row,live=True):
     sets = row.get("set_scores") or []
     for i in range(2):
         p = players[i] if isinstance(players[i],dict) else {}
-        stats = pair(row.get("statistics"))[i] or {}
-        if not isinstance(stats,dict):
-            stats = {}
+        rate, maximums = player_stats(row.get("statistics"), i)
         for key,value in dict(player=names[i],sets=pair(row.get("score"))[i],
             legs=pair(sets[-1])[i] if isinstance(sets,list) and sets else None,
             average=p.get("average",pair(row.get("averages"))[i]),
-            checkout=stats.get("checkout_rate"),max180=stats.get("180s")).items():
+            checkout=rate,max180=maximums).items():
             d[f"{key}_{i+1}"] = value if isinstance(value,(int,float,str)) else None
     return d
 
@@ -40,9 +53,34 @@ def is_world(r):
         term in title for term in ("youth","junior","wdf","women","qualif"))
 
 
+def remaining_points(row):
+    """Optional explicit remaining scores, never inferred from sets, legs or averages."""
+    fields = ("points_remaining", "remaining_points", "remaining_scores", "score_remaining",
+              "points_left", "scores_remaining", "remaining")
+    def valid(values):
+        if not isinstance(values, (tuple,list)) or len(values) != 2:
+            return None
+        if all(str(v).isascii() and str(v).isdigit() and len(str(v))<=3 and 0<=int(v)<=501
+               for v in values):
+            return [int(v) for v in values]
+        return None
+
+    for source in (row, row.get("current_leg"), row.get("leg")):
+        if not isinstance(source, dict):
+            continue
+        players = pair(source.get("players"))
+        for field in fields:
+            points = valid(source.get(field))
+            if points is None and all(isinstance(p, dict) for p in players):
+                points = valid([p.get(field) for p in players])
+            if points is not None:
+                return points
+    return None
+
+
 def details(row):
     players = pair(row.get("players") or [row.get("player_1"),row.get("player_2")])
-    turn = row.get("throwing") or row.get("thrower") or row.get("throwing_player_id")
+    turn = row.get("throwing", row.get("thrower") or row.get("throwing_player_id"))
     if isinstance(turn,dict):
         turn = turn.get("player_id") or turn.get("name")
     who = None
@@ -50,13 +88,19 @@ def details(row):
         p = player if isinstance(player,dict) else {"name":player}
         if p.get("throwing") is True or (turn and turn in (p.get("player_id"),p.get("name"))):
             who = i
+    # A null index is normal between legs. Index zero is the first player.
+    if "throwing" in row and (turn is None or type(turn) is int or turn in ("0","1")):
+        who = int(turn)+1 if turn in (0,1,"0","1") else None
     sets = []
     for line in (row.get("set_scores") or [])[:13] if isinstance(row.get("set_scores"),list) else []:
         a,b = pair(line)
         if str(a).isdigit() and str(b).isdigit():
             sets.append([int(a),int(b)])
+        else:
+            sets.append([None,None])
     return {"round":row.get("round"),"throwing":who,"sets":sets,
-            "best_of":row.get("best_of_sets")}
+            "remaining_points":remaining_points(row),
+            "best_of":row.get("best_of_sets"), "statistics_at":row.get("statistics_at")}
 
 
 def result(r):
@@ -98,12 +142,14 @@ def demo(t, now=None):
     current, following = games[::1 if (t // 12) % 2 == 0 else -1]
     d = {"live": False}
     if k < 9:
-        d = parse({"players":current, "score":[2,1], "set_scores":[[3,1],[1,3],[3,2],[min(k//3,2),min(k//4,2)]],
+        legs = [[0,0],[0,0],[0,0],[1,0],[1,0],[1,1],[1,1],[2,1],[2,2]][k]
+        rest = [[501,501],[281,321],[81,121],[501,501],[221,184],[501,501],[161,84],[100,120],[40,85]][k]
+        d = parse({"players":current, "score":[2,1], "set_scores":[[3,1],[1,3],[3,2],legs],
                    "averages":[round(98.1+k/10,1),101.2],
                    "statistics":[{"180s":3+k//4,"checkout_rate":"42 %"},
                                  {"180s":5,"checkout_rate":"48 %"}]})
         d.update(round="second_round", throwing=1+k%2, best_of=5,
-                 sets=[[3,1],[1,3],[3,2],[min(k//3,2),min(k//4,2)]])
+                 sets=[[3,1],[1,3],[3,2],legs], remaining_points=rest)
     start = now + timedelta(seconds=(12-k)*10)
     games_today = [{"name":" – ".join(following), "at":int(start.timestamp())},
                    {"name":"Niko Springer – Michael van Gerwen", "at":int(start.timestamp())+2700},

@@ -1,6 +1,6 @@
 # Darts Live · WM 2026/27
 
-Testversion 0.3.0. Noch nicht in Home Assistant oder mit authentifizierten Live-Daten getestet.
+Testversion 0.3.1. Noch nicht in Home Assistant oder mit authentifizierten Live-Daten getestet.
 
 In HACS als benutzerdefiniertes Repository vom Typ Integration hinzufügen und herunterladen. Home Assistant neu starten. Unter Geräte & Dienste Darts Live hinzufügen und Demo auswählen. [Dashboard installieren](https://github.com/Obstiii/darts-live-card).
 
@@ -15,6 +15,12 @@ recorder:
 ```
 
 DartsAPI Live ist experimentell und erfordert einen kostenpflichtigen Schlüssel. Nur lokal im Dialog eintragen. Ohne Wettbewerbs-ID keine Beschränkung auf die WM. Live bis 03.01.2027, Ergebnisse bis 04.01.2027. Das lokale Ergebnisarchiv wird ab 16.01.2027 beim nächsten Lauf oder beim Entfernen der Integration gelöscht. Auch der Demo-Betrieb endet dann. Sicherungen und Abos separat verwalten.
+
+## Version 0.3.1
+
+DartsAPI Live liefert maximums und checkout_percent als Wertepaare. Die Zuordnung und der Wurfindex wurden korrigiert. Die Uhrzeit der letzten Statistik und optionale Restpunkte stehen als Attribute an sensor.dartswm_status bereit.
+
+Die Restanzeige erscheint in der Demo und bei zwei expliziten Restwerten zwischen 0 und 501. Für [DartsAPI Live](https://dartsapi.com/documentation/endpoints/live) ist derzeit kein Restpunktefeld dokumentiert. Bei fehlenden Werten bleibt das Attribut remaining_points leer. Es erfolgt keine Hochrechnung. Die Wurfmarkierung verschwindet zwischen den Legs. Die Zeit der letzten Statistik kann von der letzten Abfrage abweichen.
 
 ## Version 0.3.0
 

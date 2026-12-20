@@ -1,3 +1,7 @@
+# 0.3.1
+
+DartsAPI Live liefert maximums und checkout_percent als Wertepaare. Die Zuordnung und der Wurfindex wurden korrigiert. Die Uhrzeit der letzten Statistik und optionale Restpunkte stehen als Attribute an sensor.dartswm_status bereit.
+
 # 0.3.0
 
 DartsAPI Free für Ergebnisse von gestern (UTC), Statusmeldungen und Archiv. Die Demo liefert jetzt auch Satzverlauf, Wurfmarkierung und den nächsten Spieltag.
