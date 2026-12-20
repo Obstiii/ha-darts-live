@@ -1,3 +1,13 @@
+# 0.3.3
+
+Zehn neue Sensoren liefern die zusätzlichen Matchstatistiken aus der bestehenden Live-Abfrage. Für Spieler 1 und 2 gilt jeweils der Suffix _1 oder _2.
+
+- `sensor.dartswm_scores_140_plus_1` und `sensor.dartswm_scores_140_plus_2`
+- `sensor.dartswm_scores_100_plus_1` und `sensor.dartswm_scores_100_plus_2`
+- `sensor.dartswm_checkout_hits_1` und `sensor.dartswm_checkout_hits_2`
+- `sensor.dartswm_checkout_attempts_1` und `sensor.dartswm_checkout_attempts_2`
+- `sensor.dartswm_checkouts_100_plus_1` und `sensor.dartswm_checkouts_100_plus_2`
+
 # 0.3.2
 
 Die Sensoren sensor.dartswm_highest_checkout_1 und sensor.dartswm_highest_checkout_2 liefern das höchste erfolgreiche Finish je Spieler im aktuellen Match aus statistics.highest_checkout. Kein zusätzlicher API-Aufruf.

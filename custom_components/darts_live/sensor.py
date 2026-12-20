@@ -1,7 +1,11 @@
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-KEYS = ["status","match","calls","results","schedule"] + [f"{k}_{n}" for n in (1,2) for k in ("player","sets","legs","average","checkout","max180","highest_checkout")]
+from .model import EXTRA_STATS
+
+PLAYER_KEYS = ("player", "sets", "legs", "average", "checkout", "max180",
+               "highest_checkout", *EXTRA_STATS)
+KEYS = ["status","match","calls","results","schedule"] + [f"{k}_{n}" for n in (1,2) for k in PLAYER_KEYS]
 
 async def async_setup_entry(hass,entry,async_add_entities):
     async_add_entities(Item(entry.runtime_data,key) for key in KEYS)
