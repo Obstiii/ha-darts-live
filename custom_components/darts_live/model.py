@@ -36,12 +36,36 @@ def player_stats(raw, index):
                 highest_checkout=legacy.get("highest_checkout"))
 
 
+def ranking_table(data):
+    """Keep only the dated identity/position tuples needed by the card."""
+    day = date.fromisoformat(data["date"]).isoformat()
+    rows = []
+    for row in data["table"]:
+        if not isinstance(row, dict):
+            continue
+        name, position = row.get("name"), row.get("position")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        if type(position) is not int or position < 1:
+            continue
+        pid = row.get("player_id")
+        rows.append([pid if isinstance(pid, str) else None, name.strip(), position])
+    if not rows:
+        raise ValueError("Keine PDC-Ränge")
+    return {"date": day, "rows": rows}
+
+
+def player_ids(players):
+    return [p.get("player_id") if isinstance(p, dict) else None for p in players]
+
+
 def parse(row,live=True):
     players = pair(row.get("players") or [row.get("player_1"),row.get("player_2")])
     names = [p.get("name") if isinstance(p,dict) else p for p in players]
     if not all(isinstance(n,str) and n for n in names):
         raise ValueError("players")
-    d = {"match":" – ".join(names),"live":live, "countries":countries(players)}
+    d = {"match":" – ".join(names),"live":live, "countries":countries(players),
+         "player_ids":player_ids(players)}
     sets = row.get("set_scores") or []
     for i in range(2):
         p = players[i] if isinstance(players[i],dict) else {}
@@ -113,6 +137,7 @@ def details(row):
 def result(r):
     a,b = r["winner"],r["loser"]
     return {"round":r.get("round"),"wm":is_world(r),"countries":countries([a,b]), "date":r["played_on"],"name":a["name"]+" – "+b["name"],
+            "player_ids":player_ids([a,b]),
             "score":str(a["score"])+":"+str(b["score"])}
 
 
@@ -138,7 +163,8 @@ def fixture(row):
         at = int(when.timestamp()) if when.tzinfo else None
     except (TypeError, ValueError, OverflowError, OSError):
         at = None
-    return {"name": info["match"], "at": at, "countries": info.get("countries", {})}
+    return {"name": info["match"], "at": at, "countries": info.get("countries", {}),
+            "player_ids": info["player_ids"]}
 
 
 def demo(t, now=None):

@@ -4,7 +4,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt
 import logging
-from .model import demo, parse, result, expired, fixture, is_world, details
+from .model import demo, parse, result, expired, fixture, is_world, details, ranking_table
 
 PLATFORMS = ["sensor","binary_sensor"]
 
@@ -14,6 +14,8 @@ class Scores(DataUpdateCoordinator):
                          update_interval=timedelta(seconds=10),always_update=False)
         self.cfg = entry.options or entry.data
         self.store = Store(hass,1,"darts_live.results")
+        self.rank_store = Store(hass,1,"darts_live.rankings")
+        self.rank_cache = None
         self.saved = None
         self.next_list = 0
         self.schedule = []
@@ -24,7 +26,7 @@ class Scores(DataUpdateCoordinator):
 
     async def get(self,path,**params):
         cid = self.cfg.get("competition_id","").strip()
-        if cid and self.cfg["mode"] != "DartsAPI Free":
+        if cid and path != "order-of-merit" and self.cfg["mode"] != "DartsAPI Free":
             params["competition_id"] = cid
         self.calls += 1
         async with async_get_clientsession(self.hass).get(
@@ -33,9 +35,35 @@ class Scores(DataUpdateCoordinator):
             if res.status != 200:
                 raise UpdateFailed(f"{path} HTTP {res.status}")
             rows = (await res.json())["data"]
+            if path == "order-of-merit":
+                return ranking_table(rows)
             if not isinstance(rows,list):
                 raise UpdateFailed("Unbekanntes API-Format")
             return rows
+
+    async def rankings(self, now):
+        """One lookup per local day across reloads. Isolate ranking failures from scores."""
+        today = now.date().isoformat()
+        if self.rank_cache is None:
+            try:
+                cached = await self.rank_store.async_load()
+                self.rank_cache = cached if isinstance(cached, dict) else {}
+            except Exception:
+                self.rank_cache = {}
+        if self.rank_cache.get("checked") != today and today <= "2027-01-04":
+            params = {}
+            if self.cfg["mode"] == "DartsAPI Free":
+                params["date"] = (now.astimezone(timezone.utc).date()-timedelta(days=1)).isoformat()
+            try:
+                self.rank_cache = await self.get("order-of-merit", **params)
+            except Exception as exc:
+                logging.getLogger(__name__).warning("PDC-Rangliste nicht verfügbar (%s)", type(exc).__name__)
+            self.rank_cache["checked"] = today
+            try:
+                await self.rank_store.async_save(self.rank_cache)
+            except Exception:
+                logging.getLogger(__name__).warning("PDC-Rangliste nur im Arbeitsspeicher verfügbar")
+        return self.rank_cache
 
     async def free_results(self, now):
         """One outbound request on startup and every four hours, in the free UTC window."""
@@ -77,6 +105,9 @@ class Scores(DataUpdateCoordinator):
         now = dt.now()
         cfg = self.cfg
         if expired(now.date()):
+            if self.rank_cache != {}:
+                await self.rank_store.async_remove()
+            self.rank_cache = {}
             if self.saved != {}:
                 await self.store.async_remove()
             self.saved = {}
@@ -87,6 +118,7 @@ class Scores(DataUpdateCoordinator):
             return {"status":"Archiv abgelaufen","results":[],"schedule":[],"live":False,"favorite":False}
         if self.saved is None:
             self.saved = await self.store.async_load() or {}
+        ranks = {} if cfg["mode"] == "Demo" else await self.rankings(now)
         if cfg["mode"] == "Demo":
             self.tick += 1
             d = demo(self.tick,now)
@@ -105,7 +137,7 @@ class Scores(DataUpdateCoordinator):
                         self.update_interval = timedelta(seconds=int(cfg["interval"]))
                 except Exception as exc:
                     self.update_interval = timedelta(minutes=5)
-                    return {"mode":cfg["mode"],"status":str(exc) if isinstance(exc,UpdateFailed) else "API oder Datenformat pr�fen",
+                    return {"mode":cfg["mode"],"rankings":ranks,"status":str(exc) if isinstance(exc,UpdateFailed) else "API oder Datenformat prüfen",
                             "results":list(self.saved.values()),"schedule":self.schedule,"live":None,"favorite":None}
             else:
                 self.update_interval = timedelta(minutes=15)
@@ -144,6 +176,7 @@ class Scores(DataUpdateCoordinator):
                 d["status"]="Archiv"
         d["favorite"] = bool(d["live"] and any(f.strip().lower() in d["match"].lower()
             for f in cfg.get("favorites","").split(",") if f.strip()))
+        d["rankings"] = ranks
         d["mode"] = cfg["mode"]
         d["updated_at"] = now.isoformat()
         d["favorites"] = [f.strip() for f in cfg.get("favorites","").split(",") if f.strip()]
@@ -165,3 +198,4 @@ async def async_unload_entry(hass,entry):
 
 async def async_remove_entry(hass,entry):
     await Store(hass,1,"darts_live.results").async_remove()
+    await Store(hass,1,"darts_live.rankings").async_remove()

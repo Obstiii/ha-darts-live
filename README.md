@@ -1,6 +1,6 @@
 # Darts Live · WM 2026/27
 
-Version 0.3.3 · Mit simulierten Daten geprüft.
+Version 0.3.4 · Mit simulierten Daten geprüft.
 
 In HACS als benutzerdefiniertes Repository vom Typ Integration hinzufügen und herunterladen. Home Assistant neu starten. Unter Geräte & Dienste Darts Live hinzufügen und Demo auswählen. [Dashboard installieren](https://github.com/Obstiii/darts-live-card).
 
@@ -15,6 +15,12 @@ recorder:
 ```
 
 DartsAPI Live ist experimentell und erfordert einen kostenpflichtigen Schlüssel. Nur lokal im Dialog eintragen. Ohne Wettbewerbs-ID keine Beschränkung auf die WM. Live bis 03.01.2027, Ergebnisse bis 04.01.2027. Das lokale Ergebnisarchiv wird ab 16.01.2027 beim nächsten Lauf oder beim Entfernen der Integration gelöscht. Auch der Demo-Betrieb endet dann. Sicherungen und Abos separat verwalten.
+
+## Version 0.3.4
+
+Der Sensor `sensor.dartswm_rankings` zeigt das Datum der [PDC Order of Merit](https://dartsapi.com/documentation/endpoints/oom-table). Sein Attribut `rows` enthält Spieler-ID, Name und Platz. Die Integration lädt im Live-Modus den neuesten verfügbaren Stand, im Free-Modus den UTC-Vortag. Sie fragt die Tabelle einmal je lokalem Kalendertag bis einschließlich 04.01.2027 ab. Bei einem Fehler bleibt die letzte verfügbare Tabelle erhalten. Der nächste Versuch erfolgt am Folgetag. Der lokale Cache wird ab dem 16. Januar zusammen mit dem Archiv gelöscht. Der Demomodus fragt keine Rangliste ab.
+
+Beide Komponenten aus main aktualisieren, Home Assistant neu starten und das Dashboard neu laden. Die vorhandene Konfiguration bleibt gültig.
 
 ## Version 0.3.3
 

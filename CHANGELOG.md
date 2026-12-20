@@ -1,3 +1,7 @@
+# 0.3.4
+
+Der Sensor `sensor.dartswm_rankings` zeigt das Datum der [PDC Order of Merit](https://dartsapi.com/documentation/endpoints/oom-table). Sein Attribut `rows` enthält Spieler-ID, Name und Platz. Die Integration lädt im Live-Modus den neuesten verfügbaren Stand, im Free-Modus den UTC-Vortag. Sie fragt die Tabelle einmal je lokalem Kalendertag bis einschließlich 04.01.2027 ab. Bei einem Fehler bleibt die letzte verfügbare Tabelle erhalten. Der nächste Versuch erfolgt am Folgetag. Der lokale Cache wird ab dem 16. Januar zusammen mit dem Archiv gelöscht. Der Demomodus fragt keine Rangliste ab.
+
 # 0.3.3
 
 Zehn neue Sensoren liefern die zusätzlichen Matchstatistiken aus der bestehenden Live-Abfrage. Für Spieler 1 und 2 gilt jeweils der Suffix _1 oder _2.
